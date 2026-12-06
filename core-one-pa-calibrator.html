@@ -1,0 +1,1816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prusa CORE One INDX — Pressure Advance Calibration Generator</title>
+<style>
+  :root {
+    --bg: #111317;
+    --panel: #191c23;
+    --panel-2: #21252f;
+    --border: #2c3240;
+    --text: #e8ecf2;
+    --muted: #939eb0;
+    --accent: #fa6831;
+    --accent-hover: #ff7e4d;
+    --accent-dim: rgba(250, 104, 49, 0.14);
+    --cyan: #38bdf8;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --red: #f87171;
+    --radius: 10px;
+    --mono: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+    --sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+    min-height: 100vh;
+  }
+
+  header {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .brand-badge {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: var(--accent);
+    color: #fff;
+    font-weight: 800;
+    font-size: 15px;
+    display: grid;
+    place-items: center;
+    letter-spacing: -0.5px;
+  }
+
+  .brand h1 {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.2px;
+  }
+
+  .brand p {
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .header-meta {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .pill {
+    font-size: 11px;
+    font-family: var(--mono);
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+
+  .pill.accent {
+    background: var(--accent-dim);
+    border-color: rgba(250, 104, 49, 0.35);
+    color: var(--accent);
+  }
+
+  main {
+    display: grid;
+    grid-template-columns: 390px 1fr;
+    gap: 20px;
+    padding: 20px 24px 32px;
+    max-width: 1520px;
+    margin: 0 auto;
+  }
+
+  @media (max-width: 1024px) {
+    main {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+  }
+
+  .card + .card {
+    margin-top: 16px;
+  }
+
+  .card-title {
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--muted);
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .presets {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+
+  .preset-btn {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 11.5px;
+    padding: 5px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .preset-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .preset-btn.active {
+    background: var(--accent-dim);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  .field {
+    margin-bottom: 13px;
+  }
+
+  .field:last-child {
+    margin-bottom: 0;
+  }
+
+  .field label {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 12.5px;
+    font-weight: 600;
+    margin-bottom: 5px;
+    color: var(--text);
+  }
+
+  .field label span.hint {
+    font-weight: 400;
+    font-size: 11px;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .grid-3 {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+  }
+
+  input[type="number"], select {
+    width: 100%;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 8px 10px;
+    color: var(--text);
+    font-size: 13.5px;
+    font-family: var(--mono);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  input[type="number"]:focus, select:focus {
+    border-color: var(--accent);
+  }
+
+  .extruder-group {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 7px;
+  }
+
+  .seg-group-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 7px;
+  }
+
+  .seg-group-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+  }
+
+  .seg-btn {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 8px 6px;
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.15s;
+  }
+
+  .seg-btn:hover {
+    border-color: var(--accent);
+  }
+
+  .seg-btn.active {
+    background: var(--accent-dim);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  .extruder-btn {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 9px 4px;
+    color: var(--text);
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.15s;
+  }
+
+  .extruder-btn .ex-num {
+    display: block;
+    font-weight: 700;
+    font-size: 13.5px;
+  }
+
+  .extruder-btn .ex-code {
+    display: block;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--muted);
+    margin-top: 1px;
+  }
+
+  .extruder-btn:hover {
+    border-color: var(--accent);
+  }
+
+  .extruder-btn.active {
+    background: var(--accent-dim);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  .extruder-btn.active .ex-code {
+    color: var(--accent);
+  }
+
+  details.advanced {
+    margin-top: 14px;
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
+  }
+
+  details.advanced summary {
+    cursor: pointer;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--muted);
+    user-select: none;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  details.advanced summary::after {
+    content: "+";
+    font-family: var(--mono);
+    font-size: 15px;
+    color: var(--accent);
+  }
+
+  details.advanced[open] summary::after {
+    content: "−";
+  }
+
+  details.advanced .adv-body {
+    margin-top: 14px;
+  }
+
+  .checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    margin-bottom: 8px;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .checkbox-row input[type="checkbox"] {
+    accent-color: var(--accent);
+    width: 15px;
+    height: 15px;
+    cursor: pointer;
+  }
+
+  .alert {
+    padding: 10px 12px;
+    border-radius: 7px;
+    font-size: 12.5px;
+    margin-top: 12px;
+    display: none;
+  }
+
+  .alert.show { display: block; }
+
+  .alert.error {
+    background: rgba(248, 113, 113, 0.14);
+    border: 1px solid rgba(248, 113, 113, 0.4);
+    color: #fecaca;
+  }
+
+  .alert.warn {
+    background: rgba(251, 191, 36, 0.13);
+    border: 1px solid rgba(251, 191, 36, 0.35);
+    color: #fde68a;
+  }
+
+  .actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 16px;
+  }
+
+  .btn {
+    flex: 1;
+    border: none;
+    border-radius: 8px;
+    padding: 11px 14px;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
+
+  .btn-primary:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .btn-secondary {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+
+  .btn-secondary:hover:not(:disabled) {
+    border-color: var(--muted);
+  }
+
+  /* Right column */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  @media (max-width: 700px) {
+    .stats-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  .stat {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+
+  .stat-label {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+
+  .stat-value {
+    font-family: var(--mono);
+    font-size: 15px;
+    font-weight: 700;
+    margin-top: 2px;
+  }
+
+  .stat-sub {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+
+  .canvas-wrap {
+    position: relative;
+    background: #0c0e12;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  canvas#bedCanvas {
+    width: 100%;
+    max-width: 780px;
+    height: auto;
+    display: block;
+    border-radius: 4px;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 12px;
+    font-size: 11.5px;
+    color: var(--muted);
+    justify-content: center;
+  }
+
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .swatch {
+    width: 14px;
+    height: 4px;
+    border-radius: 2px;
+  }
+
+  .swatch.dashed {
+    height: 0;
+    border-top: 2px dashed #64748b;
+  }
+
+  .tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+  }
+
+  .tab-btn {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--muted);
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+
+  .tab-btn.active {
+    background: var(--panel-2);
+    border-color: var(--border);
+    color: var(--text);
+  }
+
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  .gcode-box {
+    width: 100%;
+    height: 360px;
+    background: #0b0d11;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: #cbd5e1;
+    resize: vertical;
+    white-space: pre;
+    overflow: auto;
+  }
+
+  .guide-list {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-top: 4px;
+  }
+
+  @media (max-width: 780px) {
+    .guide-list { grid-template-columns: 1fr; }
+  }
+
+  .guide-item {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    font-size: 12.5px;
+  }
+
+  .guide-item h4 {
+    font-size: 13px;
+    margin-bottom: 4px;
+    color: var(--text);
+  }
+
+  .guide-item p {
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .guide-item code {
+    font-family: var(--mono);
+    background: rgba(255,255,255,0.06);
+    padding: 1px 5px;
+    border-radius: 4px;
+    color: var(--accent);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-badge">PA</div>
+    <div>
+      <h1>Prusa CORE One INDX — Pressure Advance Calibrator</h1>
+      <p>Multi-toolhead M572 Pressure Advance line-pattern G-code generator</p>
+    </div>
+  </div>
+  <div class="header-meta">
+    <span class="pill accent" id="headerIndxPill">COREONEINDX 4T</span>
+    <span class="pill">Bed 248 × 205 mm</span>
+    <span class="pill">M572 S&lt;val&gt;</span>
+  </div>
+</header>
+
+<main>
+  <!-- LEFT: Controls -->
+  <section>
+    <div class="card">
+      <div class="card-title">
+        <span>Calibration Parameters</span>
+        <span style="font-family: var(--mono); font-size: 11px; color: var(--accent);" id="lineCountBadge">17 lines</span>
+      </div>
+
+      <div class="presets" id="presetGroup" aria-label="Filament presets">
+        <button type="button" class="preset-btn" data-preset="pla">PLA</button>
+        <button type="button" class="preset-btn active" data-preset="petg">PETG</button>
+        <button type="button" class="preset-btn" data-preset="pctg">PCTG</button>
+        <button type="button" class="preset-btn" data-preset="abs">ABS</button>
+        <button type="button" class="preset-btn" data-preset="asa">ASA</button>
+        <button type="button" class="preset-btn" data-preset="tpu">TPU</button>
+        <button type="button" class="preset-btn" data-preset="pc">PC</button>
+      </div>
+
+      <!-- 0. INDX Toolhead Configuration -->
+      <div class="field">
+        <label>INDX Configuration <span class="hint" id="indxModelHint">COREONE_INDX4T</span></label>
+        <div class="seg-group-2" id="toolCountGroup">
+          <button type="button" class="seg-btn active" data-toolcount="4">4-Toolhead (4T)</button>
+          <button type="button" class="seg-btn" data-toolcount="8">8-Toolhead (8T)</button>
+        </div>
+      </div>
+
+      <!-- 1. Extruder -->
+      <div class="field">
+        <label>Extruder / Toolhead <span class="hint" id="toolMappingHint">Extruder 1 → T0</span></label>
+        <div class="extruder-group" id="extruderGroup"></div>
+      </div>
+
+      <!-- 2 & 3. Temperatures -->
+      <div class="grid-2 field">
+        <div>
+          <label for="printTemp">Print Temp <span class="hint">°C</span></label>
+          <input type="number" id="printTemp" value="250" min="170" max="300" step="1">
+        </div>
+        <div>
+          <label for="bedTemp">Bed Temp <span class="hint">°C</span></label>
+          <input type="number" id="bedTemp" value="85" min="0" max="120" step="1">
+        </div>
+      </div>
+
+      <!-- 4 & 5. Start / End PA -->
+      <div class="grid-3 field">
+        <div>
+          <label for="paStart">Start PA</label>
+          <input type="number" id="paStart" value="0.000" min="0" max="0.5" step="0.005">
+        </div>
+        <div>
+          <label for="paEnd">Finish PA</label>
+          <input type="number" id="paEnd" value="0.080" min="0" max="0.5" step="0.005">
+        </div>
+        <div>
+          <label for="paStep">Step</label>
+          <input type="number" id="paStep" value="0.005" min="0.001" max="0.1" step="0.001">
+        </div>
+      </div>
+
+      <!-- Printed PA Labels Mode -->
+      <div class="field">
+        <label>Printed PA Labels <span class="hint">on build sheet</span></label>
+        <div class="seg-group-3" id="labelModeGroup">
+          <button type="button" class="seg-btn" data-labelmode="none">None</button>
+          <button type="button" class="seg-btn active" data-labelmode="endpoints">First &amp; Last</button>
+          <button type="button" class="seg-btn" data-labelmode="all">All Values</button>
+        </div>
+      </div>
+
+      <div id="validationAlert" class="alert"></div>
+
+      <!-- Advanced Settings -->
+      <details class="advanced">
+        <summary>Advanced Print &amp; Pattern Settings</summary>
+        <div class="adv-body">
+          <div class="grid-2 field">
+            <div>
+              <label for="nozzleDia">Nozzle Dia <span class="hint">mm</span></label>
+              <input type="number" id="nozzleDia" value="0.4" min="0.2" max="1.0" step="0.05">
+            </div>
+            <div>
+              <label for="chamberTemp">Chamber <span class="hint">°C (0=off)</span></label>
+              <input type="number" id="chamberTemp" value="35" min="0" max="60" step="5">
+            </div>
+          </div>
+
+          <div class="grid-2 field">
+            <div>
+              <label for="layerHeight">Layer Height <span class="hint">mm</span></label>
+              <input type="number" id="layerHeight" value="0.20" min="0.10" max="0.35" step="0.02">
+            </div>
+            <div>
+              <label for="lineWidth">Line Width <span class="hint">mm</span></label>
+              <input type="number" id="lineWidth" value="0.40" min="0.25" max="1.00" step="0.02">
+            </div>
+          </div>
+
+          <div class="grid-3 field">
+            <div>
+              <label for="slowLen">Slow Len <span class="hint">mm</span></label>
+              <input type="number" id="slowLen" value="20" min="10" max="40" step="1">
+            </div>
+            <div>
+              <label for="fastLen">Fast Len <span class="hint">mm</span></label>
+              <input type="number" id="fastLen" value="40" min="20" max="100" step="5">
+            </div>
+            <div>
+              <label for="lineSpacing">Spacing <span class="hint">mm</span></label>
+              <input type="number" id="lineSpacing" value="5" min="3" max="15" step="0.5">
+            </div>
+          </div>
+
+          <div class="grid-3 field">
+            <div>
+              <label for="slowSpeed">Slow <span class="hint">mm/s</span></label>
+              <input type="number" id="slowSpeed" value="30" min="10" max="80" step="5">
+            </div>
+            <div>
+              <label for="fastSpeed">Fast <span class="hint">mm/s</span></label>
+              <input type="number" id="fastSpeed" value="220" min="40" max="350" step="10">
+            </div>
+            <div>
+              <label for="testAccel">Accel <span class="hint">mm/s²</span></label>
+              <input type="number" id="testAccel" value="3000" min="500" max="7000" step="250">
+            </div>
+          </div>
+
+          <div class="grid-3 field">
+            <div>
+              <label for="retractLen">Retract <span class="hint">mm</span></label>
+              <input type="number" id="retractLen" value="1.6" min="0" max="4" step="0.1">
+            </div>
+            <div>
+              <label for="retractBeforeWipe">Pre-Wipe <span class="hint">%</span></label>
+              <input type="number" id="retractBeforeWipe" value="20" min="0" max="100" step="5">
+            </div>
+            <div>
+              <label for="extMult">Flow Mult</label>
+              <input type="number" id="extMult" value="1.00" min="0.80" max="1.20" step="0.01">
+            </div>
+          </div>
+
+          <div class="grid-2 field">
+            <div>
+              <label for="retractSpeed">Retr. Speed <span class="hint">mm/s</span></label>
+              <input type="number" id="retractSpeed" value="40" min="10" max="80" step="5">
+            </div>
+            <div>
+              <label for="retractLift">Travel Lift <span class="hint">mm</span></label>
+              <input type="number" id="retractLift" value="0.15" min="0" max="1.0" step="0.05">
+            </div>
+          </div>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="useWipe" checked>
+            <span>Wipe while retracting (reduces stringing)</span>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="highFlow" checked>
+            <span>High-Flow nozzle (<code>M862.1 ... F1</code>)</span>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="useSkirt" checked>
+            <span>2-loop priming skirt around pattern</span>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="useFrame" checked>
+            <span>Left &amp; right anchor frame bars</span>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="useTicks" checked>
+            <span>Slow ↔ Fast transition reference ticks</span>
+          </label>
+        </div>
+      </details>
+
+      <div class="actions">
+        <button type="button" class="btn btn-primary" id="downloadBtn">Download .gcode</button>
+        <button type="button" class="btn btn-secondary" id="copyBtn">Copy G-code</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- RIGHT: Preview & G-code -->
+  <section>
+    <div class="stats-grid">
+      <div class="stat">
+        <div class="stat-label">Tool &amp; PA Range</div>
+        <div class="stat-value" id="statTool">Ext 3 (T2)</div>
+        <div class="stat-sub" id="statRange">0.000 → 0.080</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Pattern Footprint</div>
+        <div class="stat-value" id="statSize">—</div>
+        <div class="stat-sub" id="statCenter">Centered on bed</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Peak Flow Rate</div>
+        <div class="stat-value" id="statFlow">—</div>
+        <div class="stat-sub" id="statLineLen">80 mm (20/40/20)</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Est. Filament</div>
+        <div class="stat-value" id="statFilament">—</div>
+        <div class="stat-sub" id="statLines">—</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="tabs">
+        <button type="button" class="tab-btn active" data-tab="preview">2D Build Plate Preview</button>
+        <button type="button" class="tab-btn" data-tab="gcode">Generated G-code</button>
+      </div>
+
+      <div id="tab-preview" class="tab-pane active">
+        <div class="canvas-wrap">
+          <canvas id="bedCanvas" width="992" height="820"></canvas>
+          <div class="legend">
+            <span class="legend-item"><span class="swatch" style="background:#a78bfa"></span>2-Loop Skirt</span>
+            <span class="legend-item"><span class="swatch" style="background:#94a3b8"></span>Anchor Frame</span>
+            <span class="legend-item"><span class="swatch" style="background:#38bdf8"></span>Slow Segment</span>
+            <span class="legend-item"><span class="swatch" style="background:#fa6831"></span>Fast Segment</span>
+            <span class="legend-item"><span class="swatch" style="background:#34d399"></span>Transition Ticks</span>
+            <span class="legend-item"><span class="swatch" style="background:#fbbf24"></span>PA Labels</span>
+            <span class="legend-item"><span class="swatch dashed"></span>M555 Probe Box</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-gcode" class="tab-pane">
+        <textarea id="gcodeOutput" class="gcode-box" readonly spellcheck="false"></textarea>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>How to Read Your Calibration Print</span></div>
+      <div class="guide-list">
+        <div class="guide-item">
+          <h4>1. Inspect the Transitions</h4>
+          <p>Look straight down the two green transition tick marks where speed jumps from <strong>Slow → Fast</strong> (left) and <strong>Fast → Slow</strong> (right).</p>
+        </div>
+        <div class="guide-item">
+          <h4>2. Pick the Cleanest Line</h4>
+          <p><strong>Too low PA:</strong> bulging/blobbing at decelerations and thinning at accelerations. <strong>Too high PA:</strong> gaps or breaks at transitions. Pick the most uniform width line.</p>
+        </div>
+        <div class="guide-item">
+          <h4>3. Apply in PrusaSlicer</h4>
+          <p>In <em>Filament Settings → Custom G-code → Start G-code</em>, update <code>M572 S&lt;value&gt;</code> with your chosen PA value and run a finer sweep if desired.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  // Prusa CORE One INDX 4T constants (from Line.gcode)
+  const BED_W = 248;
+  const BED_H = 205;
+  const FILAMENT_DIA = 1.75;
+  const FILAMENT_AREA = Math.PI * (FILAMENT_DIA / 2) * (FILAMENT_DIA / 2);
+
+  // Single-stroke vector font on a 0..1 width x 0..1 height box (Y up)
+  // Each digit is an array of polylines: [[x, y], ...]
+  const GLYPHS = {
+    '0': [[[0,0],[1,0],[1,1],[0,1],[0,0]]],
+    '1': [[[0.55,0],[0.55,1]]],
+    '2': [[[0,1],[1,1],[1,0.5],[0,0.5],[0,0],[1,0]]],
+    '3': [[[0,1],[1,1],[1,0],[0,0]], [[0.15,0.5],[1,0.5]]],
+    '4': [[[0,1],[0,0.5],[1,0.5]], [[1,1],[1,0]]],
+    '5': [[[1,1],[0,1],[0,0.5],[1,0.5],[1,0],[0,0]]],
+    '6': [[[1,1],[0,1],[0,0],[1,0],[1,0.5],[0,0.5]]],
+    '7': [[[0,1],[1,1],[0.35,0]]],
+    '8': [[[0,0],[1,0],[1,1],[0,1],[0,0]], [[0,0.5],[1,0.5]]],
+    '9': [[[0,0],[1,0],[1,1],[0,1],[0,0.5],[1,0.5]]],
+    '.': [[[0.35,0],[0.65,0],[0.65,0.18],[0.35,0.18],[0.35,0]]]
+  };
+
+  const PRESETS = {
+    pla:  { printTemp: 215, bedTemp: 60,  chamberTemp: 20, fastSpeed: 220, retractLen: 0.8, retractBeforeWipe: 70, retractLift: 0.20, paStart: 0.000, paEnd: 0.060, paStep: 0.005 },
+    petg: { printTemp: 250, bedTemp: 85,  chamberTemp: 35, fastSpeed: 220, retractLen: 1.6, retractBeforeWipe: 20, retractLift: 0.15, paStart: 0.000, paEnd: 0.080, paStep: 0.005 },
+    pctg: { printTemp: 255, bedTemp: 90,  chamberTemp: 40, fastSpeed: 220, retractLen: 1.6, retractBeforeWipe: 20, retractLift: 0.15, paStart: 0.000, paEnd: 0.080, paStep: 0.005 },
+    abs:  { printTemp: 255, bedTemp: 100, chamberTemp: 55, fastSpeed: 220, retractLen: 0.8, retractBeforeWipe: 70, retractLift: 0.20, paStart: 0.000, paEnd: 0.060, paStep: 0.005 },
+    asa:  { printTemp: 260, bedTemp: 105, chamberTemp: 55, fastSpeed: 220, retractLen: 0.8, retractBeforeWipe: 70, retractLift: 0.20, paStart: 0.000, paEnd: 0.060, paStep: 0.005 },
+    tpu:  { printTemp: 220, bedTemp: 50,  chamberTemp: 20, fastSpeed: 80,  retractLen: 1.2, retractBeforeWipe: 20, retractLift: 0.20, paStart: 0.000, paEnd: 0.160, paStep: 0.010 },
+    pc:   { printTemp: 275, bedTemp: 115, chamberTemp: 55, fastSpeed: 200, retractLen: 0.8, retractBeforeWipe: 70, retractLift: 0.20, paStart: 0.000, paEnd: 0.060, paStep: 0.005 }
+  };
+
+  let selectedToolCount = 4;
+  let selectedExtruder = 1;
+  let selectedLabelMode = 'endpoints';
+  let lastGcode = '';
+
+  const $ = (id) => document.getElementById(id);
+
+  function fmt(n, digits = 3) {
+    return Number(n).toFixed(digits).replace(/\.?0+$/, (m) => m.startsWith('.') ? '' : m);
+  }
+
+  function fmtFixed(n, digits = 3) {
+    return Number(n).toFixed(digits);
+  }
+
+  // PrusaSlicer extrusion cross-section formula: (w - h)*h + pi*(h/2)^2
+  function extrusionPerMm(width, height, flowMult) {
+    const w = Math.max(width, height);
+    const area = (w - height) * height + Math.PI * (height / 2) * (height / 2);
+    return (area / FILAMENT_AREA) * flowMult;
+  }
+
+  function getConfig() {
+    return {
+      toolCount: selectedToolCount,
+      extruder: selectedExtruder,
+      toolIdx: selectedExtruder - 1,
+      printTemp: parseFloat($('printTemp').value) || 220,
+      bedTemp: parseFloat($('bedTemp').value) || 60,
+      chamberTemp: parseFloat($('chamberTemp').value) || 0,
+      paStart: parseFloat($('paStart').value),
+      paEnd: parseFloat($('paEnd').value),
+      paStep: parseFloat($('paStep').value),
+      nozzleDia: parseFloat($('nozzleDia').value) || 0.4,
+      highFlow: $('highFlow').checked,
+      layerHeight: parseFloat($('layerHeight').value) || 0.2,
+      lineWidth: parseFloat($('lineWidth').value) || 0.4,
+      slowLen: parseFloat($('slowLen').value) || 20,
+      fastLen: parseFloat($('fastLen').value) || 40,
+      lineSpacing: parseFloat($('lineSpacing').value) || 5,
+      slowSpeed: parseFloat($('slowSpeed').value) || 30,
+      fastSpeed: parseFloat($('fastSpeed').value) || 220,
+      testAccel: parseFloat($('testAccel').value) || 3000,
+      retractLen: parseFloat($('retractLen').value),
+      retractBeforeWipe: parseFloat($('retractBeforeWipe').value),
+      retractSpeed: parseFloat($('retractSpeed').value) || 40,
+      retractLift: parseFloat($('retractLift').value),
+      useWipe: $('useWipe').checked,
+      extMult: parseFloat($('extMult').value) || 1.0,
+      labelMode: selectedLabelMode,
+      useSkirt: $('useSkirt').checked,
+      useFrame: $('useFrame').checked,
+      useTicks: $('useTicks').checked
+    };
+  }
+
+  function computePAValues(start, end, step) {
+    const vals = [];
+    if (isNaN(start) || isNaN(end) || isNaN(step) || step <= 0 || end < start) return vals;
+    const count = Math.floor((end - start) / step + 1e-9) + 1;
+    if (count > 100) return vals;
+    for (let i = 0; i < count; i++) {
+      vals.push(Math.round((start + i * step) * 10000) / 10000);
+    }
+    return vals;
+  }
+
+  function formatPALabel(val, step) {
+    const decimals = step < 0.005 ? 3 : (step < 0.01 ? 3 : 2);
+    // Keep clean compact label: e.g. 0.005 -> .005 or 0.005
+    let s = val.toFixed(decimals);
+    if (decimals === 3 && s.endsWith('0')) {
+      // keep consistent decimal places for readability
+    }
+    return s;
+  }
+
+  function buildGeometry(cfg) {
+    const paValues = computePAValues(cfg.paStart, cfg.paEnd, cfg.paStep);
+    const errors = [];
+    const warnings = [];
+
+    if (isNaN(cfg.paStart) || isNaN(cfg.paEnd) || isNaN(cfg.paStep)) {
+      errors.push('Please enter valid numeric values for Start PA, Finish PA, and Step.');
+    } else if (cfg.paStep <= 0) {
+      errors.push('PA Step must be greater than 0.');
+    } else if (cfg.paEnd < cfg.paStart) {
+      errors.push('Finish PA must be greater than or equal to Start PA.');
+    } else if (paValues.length === 0) {
+      errors.push('Too many calibration lines (> 100). Increase the PA Step or narrow the range.');
+    }
+
+    if (cfg.printTemp < 170 || cfg.printTemp > 300) {
+      errors.push('Print temperature must be between 170 °C and 300 °C.');
+    }
+    if (cfg.bedTemp < 0 || cfg.bedTemp > 120) {
+      errors.push('Bed temperature must be between 0 °C and 120 °C.');
+    }
+
+    const totalLineLen = cfg.slowLen * 2 + cfg.fastLen;
+    const numLines = paValues.length;
+    const stackH = numLines > 1 ? (numLines - 1) * cfg.lineSpacing : 0;
+
+    // Label sizing
+    const hasLabels = cfg.labelMode !== 'none' && numLines > 0;
+    const sampleLabel = numLines > 0 ? formatPALabel(paValues[numLines - 1], cfg.paStep) : '0.080';
+    const charH = Math.min(3.2, Math.max(2.0, cfg.lineSpacing * (cfg.labelMode === 'all' ? 0.62 : 0.72)));
+    const charW = charH * 0.58;
+    const charGap = charW * 0.42;
+    const labelGapX = 4.0;
+    const labelWidth = hasLabels
+      ? sampleLabel.length * charW + (sampleLabel.length - 1) * charGap
+      : 0;
+
+    const tickH = cfg.useTicks ? 8.0 : 0;
+    const tickGapY = cfg.useTicks ? 3.5 : 0;
+    const skirtDist = cfg.useSkirt ? 6.0 : 0;
+    const skirtWidth = 0.50;
+    const skirtTotalPad = cfg.useSkirt ? (skirtDist + skirtWidth) : 0;
+
+    // Raw pattern width/height (without skirt)
+    const contentW = totalLineLen + (hasLabels ? (labelGapX + labelWidth) : 0);
+    const contentH = stackH + (cfg.useTicks ? (tickGapY + tickH) : 0) + (hasLabels ? charH * 0.5 : 0);
+
+    const totalW = contentW + skirtTotalPad * 2;
+    const totalH = contentH + skirtTotalPad * 2;
+
+    if (totalW > BED_W - 12) {
+      errors.push(`Pattern width (${totalW.toFixed(1)} mm) exceeds safe CORE One bed width (${BED_W - 12} mm).`);
+    }
+    if (totalH > BED_H - 12) {
+      errors.push(`Pattern height (${totalH.toFixed(1)} mm) exceeds safe CORE One bed depth (${BED_H - 12} mm). Reduce line count or spacing.`);
+    }
+
+    // Peak volumetric flow check
+    const ePerMmLine = extrusionPerMm(cfg.lineWidth, cfg.layerHeight, cfg.extMult);
+    const lineArea = ePerMmLine * FILAMENT_AREA;
+    const peakFlow = lineArea * cfg.fastSpeed;
+    if (peakFlow > 26) {
+      warnings.push(`Peak volumetric flow is ${peakFlow.toFixed(1)} mm³/s — high for a 0.4 mm HF nozzle. Consider lowering Fast Speed.`);
+    }
+
+    // Center pattern on the 248 x 205 bed
+    const startX = (BED_W - contentW) / 2;
+    const endX = startX + totalLineLen;
+    const slow1EndX = startX + cfg.slowLen;
+    const fastEndX = slow1EndX + cfg.fastLen;
+    const baseY = (BED_H - contentH) / 2 + (hasLabels ? charH * 0.5 : 0);
+    const topLineY = baseY + stackH;
+
+    // Build drawable / gcode primitives
+    const segments = []; // { type, points: [[x,y],...], width, speed, pa, accel }
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+
+    function trackPt(x, y) {
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+
+    // 1. Anchor frame (left and right vertical bars, 2 passes wide)
+    const frameBars = [];
+    if (cfg.useFrame && numLines > 0) {
+      const yBot = baseY - 1.5;
+      const yTop = topLineY + 1.5;
+      const off = cfg.lineWidth * 0.95;
+      // Left bar (2 passes)
+      frameBars.push([[startX - off, yBot], [startX - off, yTop], [startX, yTop], [startX, yBot]]);
+      // Right bar (2 passes)
+      frameBars.push([[endX, yBot], [endX, yTop], [endX + off, yTop], [endX + off, yBot]]);
+      frameBars.forEach(poly => poly.forEach(([x, y]) => trackPt(x, y)));
+    }
+
+    // 2. Calibration test lines
+    const testLines = [];
+    for (let i = 0; i < numLines; i++) {
+      const y = baseY + i * cfg.lineSpacing;
+      const pa = paValues[i];
+      testLines.push({
+        index: i,
+        pa,
+        y,
+        x0: startX,
+        x1: slow1EndX,
+        x2: fastEndX,
+        x3: endX
+      });
+      trackPt(startX, y);
+      trackPt(endX, y);
+    }
+
+    // 3. Transition ticks above top line
+    const ticks = [];
+    if (cfg.useTicks && numLines > 0) {
+      const ty0 = topLineY + tickGapY;
+      const ty1 = ty0 + tickH;
+      ticks.push([[slow1EndX, ty0], [slow1EndX, ty1]]);
+      ticks.push([[fastEndX, ty0], [fastEndX, ty1]]);
+      ticks.forEach(poly => poly.forEach(([x, y]) => trackPt(x, y)));
+    }
+
+    // 4. Printed PA value labels to the right of each labeled line
+    const labels = [];
+    if (hasLabels) {
+      for (let i = 0; i < numLines; i++) {
+        if (cfg.labelMode === 'endpoints' && i !== 0 && i !== numLines - 1) continue;
+        const text = formatPALabel(paValues[i], cfg.paStep);
+        const yCenter = baseY + i * cfg.lineSpacing;
+        const yBottom = yCenter - charH / 2;
+        let cursorX = endX + labelGapX;
+        const strokes = [];
+        for (const ch of text) {
+          const glyph = GLYPHS[ch];
+          if (glyph) {
+            const gw = ch === '.' ? charW * 0.45 : charW;
+            for (const poly of glyph) {
+              const pts = poly.map(([gx, gy]) => {
+                const px = cursorX + gx * gw;
+                const py = yBottom + gy * charH;
+                trackPt(px, py);
+                return [px, py];
+              });
+              strokes.push(pts);
+            }
+            cursorX += gw + charGap;
+          }
+        }
+        labels.push({ text, pa: paValues[i], y: yCenter, strokes });
+      }
+    }
+
+    // 5. Two-loop priming skirt around the computed content bounding box
+    const skirtLoops = [];
+    if (cfg.useSkirt && numLines > 0) {
+      const cMinX = minX, cMaxX = maxX, cMinY = minY, cMaxY = maxY;
+      // Outer loop first, then inner loop (matching Line.gcode!)
+      for (let loop = 1; loop >= 0; loop--) {
+        const pad = skirtDist + loop * skirtWidth;
+        const sx0 = cMinX - pad;
+        const sx1 = cMaxX + pad;
+        const sy0 = cMinY - pad;
+        const sy1 = cMaxY + pad;
+        const r = 3.0; // subtle chamfered corners for smooth flow
+        const poly = [
+          [sx0 + r, sy0],
+          [sx1 - r, sy0],
+          [sx1, sy0 + r],
+          [sx1, sy1 - r],
+          [sx1 - r, sy1],
+          [sx0 + r, sy1],
+          [sx0, sy1 - r],
+          [sx0, sy0 + r],
+          [sx0 + r, sy0]
+        ];
+        poly.forEach(([x, y]) => trackPt(x, y));
+        skirtLoops.push(poly);
+      }
+    }
+
+    // M555 probe bounding box (clamped to bed)
+    const m555X = Math.max(0, Math.min(BED_W, minX));
+    const m555Y = Math.max(0, Math.min(BED_H, minY));
+    const m555W = Math.max(10, Math.min(BED_W - m555X, maxX - m555X));
+    const m555H = Math.max(10, Math.min(BED_H - m555Y, maxY - m555Y));
+
+    return {
+      paValues,
+      errors,
+      warnings,
+      totalLineLen,
+      peakFlow,
+      frameBars,
+      testLines,
+      ticks,
+      labels,
+      skirtLoops,
+      bounds: { minX, maxX, minY, maxY, w: maxX - minX, h: maxY - minY },
+      m555: { x: m555X, y: m555Y, w: m555W, h: m555H }
+    };
+  }
+
+  function generateGcode(cfg, geom) {
+    const out = [];
+    const T = cfg.toolIdx;
+    const z = cfg.layerHeight;
+    const retrLift = isNaN(cfg.retractLift) ? 0.15 : Math.max(0, cfg.retractLift);
+    const retrLen = isNaN(cfg.retractLen) ? 0 : Math.max(0, cfg.retractLen);
+    const beforeWipePct = isNaN(cfg.retractBeforeWipe) ? 20 : Math.min(100, Math.max(0, cfg.retractBeforeWipe));
+    const retrF = Math.round(cfg.retractSpeed * 60);
+    const deretrF = Math.round(Math.min(cfg.retractSpeed, 30) * 60);
+    const wipeSpeedMmS = 280; // F16800 (exact match to Line.gcode)
+    const wipeF = wipeSpeedMmS * 60;
+    const travelF = 21000; // 350 mm/s (from Line.gcode)
+    const zF = 720;        // 12 mm/s (from Line.gcode)
+    const skirtF = 2700;   // 45 mm/s (from Line.gcode)
+    const slowF = Math.round(cfg.slowSpeed * 60);
+    const fastF = Math.round(cfg.fastSpeed * 60);
+
+    const eSkirtPerMm = extrusionPerMm(0.50, z, cfg.extMult);
+    const eLinePerMm = extrusionPerMm(cfg.lineWidth, z, cfg.extMult);
+    const eLabelPerMm = extrusionPerMm(Math.max(0.40, cfg.lineWidth), z, cfg.extMult);
+
+    let totalE = 0;
+
+    function dist(a, b) {
+      return Math.hypot(b[0] - a[0], b[1] - a[1]);
+    }
+
+    // PrusaSlicer wipe-while-retracting (matches Line.gcode lines 1976-1985 & 2006-2012)
+    function emitRetractAndWipe(pts) {
+      if (retrLen <= 0) return;
+      if (!cfg.useWipe || !pts || pts.length < 2) {
+        out.push(`G1 E-${fmt(retrLen, 4)} F${retrF}`);
+        return;
+      }
+
+      const preRetr = retrLen * (beforeWipePct / 100);
+      const wipeRetrTotal = retrLen - preRetr;
+
+      if (preRetr > 1e-5) {
+        out.push(`G1 E-${fmt(preRetr, 5)} F${retrF}`);
+      }
+      if (wipeRetrTotal <= 1e-5) return;
+
+      const targetWipeDist = (wipeRetrTotal / cfg.retractSpeed) * wipeSpeedMmS;
+      let remDist = targetWipeDist;
+      let retractedInWipe = 0;
+      const wipeMoves = [];
+
+      // Walk backwards along the just-printed polyline
+      for (let i = pts.length - 1; i > 0 && remDist > 1e-4; i--) {
+        const pCur = pts[i];
+        const pPrev = pts[i - 1];
+        const segLen = dist(pCur, pPrev);
+        if (segLen < 1e-4) continue;
+
+        if (segLen <= remDist) {
+          const frac = segLen / targetWipeDist;
+          const eStep = wipeRetrTotal * frac;
+          wipeMoves.push([pPrev[0], pPrev[1], eStep]);
+          retractedInWipe += eStep;
+          remDist -= segLen;
+        } else {
+          const t = remDist / segLen;
+          const wx = pCur[0] + (pPrev[0] - pCur[0]) * t;
+          const wy = pCur[1] + (pPrev[1] - pCur[1]) * t;
+          const eStep = wipeRetrTotal - retractedInWipe;
+          wipeMoves.push([wx, wy, eStep]);
+          retractedInWipe += eStep;
+          remDist = 0;
+        }
+      }
+
+      if (wipeMoves.length > 0) {
+        out.push(';WIPE_START');
+        out.push(`G1 F${wipeF}`);
+        for (const [wx, wy, eStep] of wipeMoves) {
+          out.push(`G1 X${fmt(wx, 3)} Y${fmt(wy, 3)} E-${fmt(eStep, 5)}`);
+        }
+        out.push(';WIPE_END');
+      }
+
+      const remRetr = wipeRetrTotal - retractedInWipe;
+      if (remRetr > 1e-5) {
+        out.push(`G1 E-${fmt(remRetr, 5)} F${retrF}`);
+      }
+    }
+
+    // Travel to (x, y) with Line.gcode-style travel Z-lift (no slow vertical Z-hop before moving)
+    function emitTravelTo(x, y, doLift = true) {
+      if (doLift && retrLift > 0) {
+        out.push(`G1 X${fmt(x, 3)} Y${fmt(y, 3)} Z${fmt(z + retrLift, 3)} F${travelF}`);
+        out.push(`G1 Z${fmt(z, 3)} F${zF}`);
+      } else {
+        out.push(`G1 X${fmt(x, 3)} Y${fmt(y, 3)} F${travelF}`);
+        out.push(`G1 Z${fmt(z, 3)} F${zF}`);
+      }
+    }
+
+    function emitPolyline(pts, ePerMm, feedF, printAccel, doLift = true) {
+      if (!pts || pts.length < 2) return;
+      emitTravelTo(pts[0][0], pts[0][1], doLift);
+      if (retrLen > 0) out.push(`G1 E${fmt(retrLen, 4)} F${deretrF}`);
+      out.push(`M204 P${printAccel} T7000`);
+      out.push(`G1 F${feedF}`);
+      for (let i = 1; i < pts.length; i++) {
+        const d = dist(pts[i - 1], pts[i]);
+        const e = d * ePerMm;
+        totalE += e;
+        out.push(`G1 X${fmt(pts[i][0], 3)} Y${fmt(pts[i][1], 3)} E${fmt(e, 5)}`);
+      }
+      out.push('M204 P3000');
+      emitRetractAndWipe(pts);
+    }
+
+    // Header comments
+    const tc = cfg.toolCount === 8 ? 8 : 4;
+    out.push('; =====================================================================');
+    out.push(`; Prusa CORE One INDX ${tc}T — Pressure Advance Calibration Pattern`);
+    out.push('; =====================================================================');
+    out.push(`; Generated: ${new Date().toISOString()}`);
+    out.push(`; Printer: COREONE_INDX${tc}T | Extruder: ${cfg.extruder} (Tool T${T})`);
+    out.push(`; Print Temp: ${cfg.printTemp} C | Bed Temp: ${cfg.bedTemp} C | Chamber: ${cfg.chamberTemp} C`);
+    out.push(`; Pressure Advance: ${fmtFixed(cfg.paStart, 3)} -> ${fmtFixed(cfg.paEnd, 3)} (step ${fmtFixed(cfg.paStep, 3)}, ${geom.paValues.length} lines)`);
+    out.push(`; Nozzle: ${cfg.nozzleDia} mm (${cfg.highFlow ? 'HF' : 'Std'}) | Layer Height: ${z} mm | Line Width: ${cfg.lineWidth} mm`);
+    out.push(`; Speeds: Slow ${cfg.slowSpeed} mm/s (${cfg.slowLen} mm) -> Fast ${cfg.fastSpeed} mm/s (${cfg.fastLen} mm) -> Slow ${cfg.slowSpeed} mm/s (${cfg.slowLen} mm)`);
+    out.push(`; Test Acceleration: ${cfg.testAccel} mm/s^2 | Retraction: ${retrLen} mm @ ${cfg.retractSpeed} mm/s`);
+    out.push('; =====================================================================');
+    out.push('');
+
+    // Machine limits (from Line.gcode)
+    out.push('M73 P0 R0');
+    out.push('M73 Q0 S0');
+    out.push('M201 X10000 Y10000 Z400 E5000 ; sets maximum accelerations, mm/sec^2');
+    out.push('M203 X350 Y350 Z12 E100 ; sets maximum feedrates, mm/sec');
+    out.push('M204 P7000 R2500 T7000 ; sets acceleration (P, T) and retract acceleration (R), mm/sec^2');
+    out.push('M205 X10.00 Y10.00 Z2.00 E10.00 ; sets the jerk limits, mm/sec');
+    out.push('M205 J0.010 ; sets the junction deviation, mm');
+    out.push('M205 S0 T0 ; sets the minimum extruding and travel feed rate, mm/sec');
+    out.push('');
+
+    // Printer & firmware checks (from Line.gcode)
+    out.push('M862.3 P "COREONEINDX" ; printer model check');
+    out.push('M862.5 P2 ; g-code level check');
+    out.push('M862.6 P"Input shaper" ; FW feature check');
+    out.push('M862.6 P"INDX lock" ; FW feature check');
+    out.push('M115 U7.0.1+16905');
+    out.push('');
+    out.push('M591 S0 ; disable stuck detection');
+    out.push(`M555 X${fmt(geom.m555.x, 3)} Y${fmt(geom.m555.y, 3)} W${fmt(geom.m555.w, 3)} H${fmt(geom.m555.h, 3)} ; print area for MBL`);
+    out.push(`M862.1 T${T} P${cfg.nozzleDia} A0 F${cfg.highFlow ? 1 : 0} ; inform about nozzle diameter`);
+    out.push('');
+    out.push('G90 ; use absolute coordinates');
+    out.push('M83 ; extruder relative mode');
+    out.push('');
+    out.push(`M140 S${cfg.bedTemp} ; set bed temp`);
+    if (cfg.chamberTemp > 0) {
+      out.push(`M141 S${cfg.chamberTemp} ; set nominal chamber temp`);
+    }
+    out.push('');
+    out.push('; Home XY');
+    out.push('G28 XY');
+    out.push('');
+    out.push('; Pick tool for Z homing');
+    out.push(`T${T} S1 L2 D0`);
+    out.push('M104 S120');
+    out.push('');
+    out.push('; Home Z');
+    out.push('G28 Z');
+    out.push('G0 Z40 F10000');
+    out.push(`M190 R${cfg.bedTemp} ; wait for bed temp`);
+    out.push('G1 F10000');
+    out.push('');
+
+    // INDX tool calibration (matching Line.gcode)
+    const m574Flow = Math.min(geom.peakFlow, 20) / FILAMENT_AREA;
+    out.push(`M574 S${T} V35 T${cfg.printTemp} F${fmt(m574Flow, 5)}`);
+    out.push('G427 R2 P3 ; Calibrate all used and mapped tools');
+    out.push(`T${T} S1 L0 D0`);
+    out.push('');
+
+    if (cfg.bedTemp <= 60) {
+      out.push('M106 S70');
+    }
+    out.push('G0 Z40 F10000');
+    out.push('M104 S100');
+    out.push(`M190 R${cfg.bedTemp} ; wait for bed temp`);
+    out.push('M107');
+    out.push('');
+    out.push('G29 G ; absorb heat');
+    out.push('M109 S170 ; wait for probe temp');
+    out.push('');
+    out.push('; MBL (Mesh Bed Leveling)');
+    out.push('M84 E ; turn off E motor');
+    out.push('G29 P1 ; invalidate mbl & probe print area');
+    out.push('G29 P3.2 ; interpolate mbl probes');
+    out.push('G29 P3.13 ; extrapolate mbl outside probe area');
+    out.push('G29 A ; activate mbl');
+    out.push('');
+    out.push('G0 Z1 ; add Z clearance');
+    out.push('M569 S0 E ; set spreadcycle mode for extruder');
+    out.push('G92 E0 ; reset extruder position');
+    out.push('');
+
+    // Clean and prime initial tool in INDX cleaner station (from Line.gcode)
+    const ejectTemp = Math.max(160, cfg.printTemp - 60);
+    out.push('; ------- Clean and prime initial tool -------');
+    out.push('M83');
+    out.push(`G1 F${travelF}`);
+    out.push('M204 S7000');
+    out.push(`M104 S${ejectTemp + 15}`);
+    out.push('G12 S90 ; enter cleaner');
+    out.push(`M109 C${ejectTemp} ; Skip residency`);
+    out.push(`M104 S${cfg.printTemp + 5}`);
+    out.push('G12 S30 ; eject poop');
+    out.push('M106 S130');
+    out.push('M906 P1 ; Set extruder current');
+    out.push(`M109 C${cfg.printTemp}`);
+    out.push(`M104 S${cfg.printTemp}`);
+    out.push('G1 E1.6 F1200');
+    out.push('');
+    out.push('G91 ; use relative coordinates');
+    out.push('M83 ; extruder relative mode');
+    out.push('M572 S0.0 ; Disable PressureAdvance during purge');
+    out.push(';FLUSH_START');
+    out.push('G1 X-0.2 E0.748733 F40');
+    out.push('G1 X0.40 E1.49747 F40');
+    out.push('G1 Y-0.5 E0.499155 F150');
+    out.push('G1 Y-0.5 E0.499155 F300');
+    out.push('G1 X-0.4 E0.99831 F120');
+    out.push('G1 Y1.00 E0.898479 F333.333');
+    out.push('G1 X0.20 E0.249578 F240');
+    out.push('G1 Y0.20 E0.099831 F300');
+    out.push(';FLUSH_END');
+    out.push('M400');
+    out.push('M906 P0 ; Revert extruder current');
+    if (retrLen > 0) {
+      out.push(`G1 Y0 E-${fmt(retrLen, 3)} F${retrF}`);
+    }
+    out.push(`G1 Y5 F${travelF}`);
+    out.push('');
+    out.push('G90 ; use absolute coordinates');
+    out.push('M83 ; extruder relative mode');
+    out.push('G12 S91 ; Exit cleaning station');
+    out.push('G0 Z1.2 ; Lift');
+    out.push('G4 S0');
+    out.push('M221 S100 ; set flow to 100%');
+    out.push('G21 ; set units to millimeters');
+    out.push('G90 ; use absolute coordinates');
+    out.push('M83 ; use relative distances for extrusion');
+    out.push(`T${T} S1 L0 D0`);
+    out.push(`M572 S${fmt(cfg.paStart, 4)} ; Initial Pressure Advance`);
+    out.push('M573 R');
+    out.push('M107 ; fan off for first layer');
+    out.push('M73 P25 R0');
+    out.push('M73 Q25 S0');
+    out.push('');
+
+    // 1. Two-loop priming skirt
+    if (geom.skirtLoops.length > 0) {
+      out.push('; ------- 2-Loop Priming Skirt -------');
+      geom.skirtLoops.forEach((loop, idx) => {
+        out.push(`; Skirt loop ${idx + 1}`);
+        emitPolyline(loop, eSkirtPerMm, skirtF, 500, idx === 0);
+      });
+      out.push('');
+    }
+
+    // 2. Anchor frame
+    if (geom.frameBars.length > 0) {
+      out.push('; ------- Anchor Frame -------');
+      out.push('M572 S0.0 ; PA off for anchor frame');
+      geom.frameBars.forEach((bar, idx) => {
+        out.push(`; Anchor bar ${idx + 1}`);
+        emitPolyline(bar, eLinePerMm, slowF, 1000, true);
+      });
+      out.push('');
+    }
+
+    // 3. Calibration Test Lines (Slow -> Fast -> Slow)
+    out.push('; ------- Pressure Advance Test Pattern -------');
+    out.push('G4 P500 ; Brief dwell to settle');
+    const totalLines = geom.testLines.length;
+    geom.testLines.forEach((line, idx) => {
+      const pct = Math.round(35 + (idx / Math.max(1, totalLines)) * 50);
+      out.push(`; Line ${idx + 1}/${totalLines}: PA = ${fmtFixed(line.pa, 4)}`);
+      out.push(`M73 P${pct} R0`);
+      out.push(`M73 Q${pct} S0`);
+      out.push(`M572 S${fmt(line.pa, 4)} ; Set Pressure Advance`);
+      out.push(`M117 PA ${fmtFixed(line.pa, 3)}`);
+      emitTravelTo(line.x0, line.y, true);
+      if (retrLen > 0) out.push(`G1 E${fmt(retrLen, 4)} F${deretrF}`);
+      out.push(`M204 P${cfg.testAccel} T7000 ; Test print acceleration`);
+
+      const eSlow1 = (line.x1 - line.x0) * eLinePerMm;
+      const eFast  = (line.x2 - line.x1) * eLinePerMm;
+      const eSlow2 = (line.x3 - line.x2) * eLinePerMm;
+      totalE += eSlow1 + eFast + eSlow2;
+
+      out.push(`G1 X${fmt(line.x1, 3)} Y${fmt(line.y, 3)} E${fmt(eSlow1, 5)} F${slowF} ; slow lead-in`);
+      out.push(`G1 X${fmt(line.x2, 3)} Y${fmt(line.y, 3)} E${fmt(eFast, 5)} F${fastF} ; fast middle`);
+      out.push(`G1 X${fmt(line.x3, 3)} Y${fmt(line.y, 3)} E${fmt(eSlow2, 5)} F${slowF} ; slow lead-out`);
+      out.push('M204 P3000');
+      emitRetractAndWipe([[line.x0, line.y], [line.x1, line.y], [line.x2, line.y], [line.x3, line.y]]);
+    });
+    out.push('');
+
+    // 4. Transition Reference Ticks
+    if (geom.ticks.length > 0) {
+      out.push('; ------- Transition Reference Ticks -------');
+      out.push('M572 S0.0 ; PA off for reference marks');
+      out.push('M117 Ref Ticks');
+      geom.ticks.forEach((tick, idx) => {
+        out.push(`; Transition tick ${idx + 1}`);
+        emitPolyline(tick, eLinePerMm, slowF, 1000, true);
+      });
+      out.push('');
+    }
+
+    // 5. Printed PA Labels
+    if (geom.labels.length > 0) {
+      out.push('; ------- Printed PA Labels -------');
+      out.push('M572 S0.0 ; PA off for labels');
+      out.push('M117 PA Labels');
+      geom.labels.forEach((lbl) => {
+        out.push(`; Label "${lbl.text}"`);
+        lbl.strokes.forEach((stroke) => {
+          emitPolyline(stroke, eLabelPerMm, slowF, 1000, true);
+        });
+      });
+      out.push('');
+    }
+
+    // End G-code (from Line.gcode)
+    out.push('; ------- End G-code (CORE One INDX) -------');
+    out.push('M107');
+    out.push(`G1 Z${fmt(z + 1.2, 3)} F${zF} ; Move print head up`);
+    out.push('M73 P95 R0');
+    out.push('M73 Q95 S0');
+    out.push(`M104 T${T} S0 ; turn off extruder heater`);
+    out.push('M140 S0 ; turn off heatbed');
+    out.push('M141 S0 ; disable chamber control');
+    out.push('M107 ; turn off fan');
+    out.push('M106 P6 S0 ; turn off dock fan');
+    out.push('');
+    out.push('P0 S1 ; park tool');
+    out.push('G1 X242 Y205 F10200 ; park');
+    out.push('G4 ; wait');
+    out.push('M572 S0 ; reset PA');
+    out.push('M221 S100 ; reset flow percentage');
+    out.push('M84 X Y E ; disable motors');
+    out.push('M77 ; stop print timer');
+    out.push(`; max_layer_z = ${fmt(z, 2)}`);
+    out.push('M73 P100 R0');
+    out.push('M73 Q100 S0');
+
+    // Prusa Buddy gcode_info metadata footer — REQUIRED so CORE One INDX
+    // knows which toolhead (T0..T3 or T0..T7) is used for tool mapping & G427 calibration.
+    const usedCm3 = (totalE * FILAMENT_AREA) / 1000;
+    const usedG = usedCm3 * 1.25;
+    const slots = Array.from({ length: tc }, (_, i) => i);
+    const mmArr = slots.map(i => (i === T ? totalE.toFixed(2) : '0.00')).join(', ');
+    const cm3Arr = slots.map(i => (i === T ? usedCm3.toFixed(2) : '0.00')).join(', ');
+    const gArr = slots.map(i => (i === T ? usedG.toFixed(2) : '0.00')).join(', ');
+    const diaArr = slots.map(() => cfg.nozzleDia).join(',');
+    const hfArr = slots.map(() => (cfg.highFlow ? '1' : '0')).join(',');
+    const estSec = Math.max(30, Math.round(totalLines * 3.5 + 35));
+    const estStr = estSec >= 60 ? `${Math.floor(estSec / 60)}m ${estSec % 60}s` : `${estSec}s`;
+
+    out.push(`; filament used [mm] = ${mmArr}`);
+    out.push(`; filament used [cm3] = ${cm3Arr}`);
+    out.push(`; filament used [g] = ${gArr}`);
+    out.push(`; total filament used [g] = ${usedG.toFixed(2)}`);
+    out.push(`; estimated printing time (normal mode) = ${estStr}`);
+    out.push(`; estimated printing time (silent mode) = ${estStr}`);
+    out.push('');
+    out.push('; prusaslicer_config = begin');
+    out.push(`; printer_model = COREONE_INDX${tc}T`);
+    out.push(`; nozzle_diameter = ${diaArr}`);
+    out.push(`; nozzle_high_flow = ${hfArr}`);
+    out.push('; prusaslicer_config = end');
+
+    return { gcode: out.join('\n') + '\n', totalE };
+  }
+
+  function drawPreview(cfg, geom) {
+    const canvas = $('bedCanvas');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width;
+    const H = canvas.height;
+    const scale = W / BED_W; // 4 px/mm
+
+    const tx = (x) => x * scale;
+    const ty = (y) => H - y * scale;
+
+    // Background (build sheet)
+    ctx.fillStyle = '#12151c';
+    ctx.fillRect(0, 0, W, H);
+
+    // 10 mm grid
+    ctx.strokeStyle = 'rgba(255,255,255,0.045)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = 10; x < BED_W; x += 10) {
+      ctx.moveTo(tx(x), 0);
+      ctx.lineTo(tx(x), H);
+    }
+    for (let y = 10; y < BED_H; y += 10) {
+      ctx.moveTo(0, ty(y));
+      ctx.lineTo(W, ty(y));
+    }
+    ctx.stroke();
+
+    // 50 mm major grid
+    ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+    ctx.beginPath();
+    for (let x = 50; x < BED_W; x += 50) {
+      ctx.moveTo(tx(x), 0);
+      ctx.lineTo(tx(x), H);
+    }
+    for (let y = 50; y < BED_H; y += 50) {
+      ctx.moveTo(0, ty(y));
+      ctx.lineTo(W, ty(y));
+    }
+    ctx.stroke();
+
+    // Bed border & origin label
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, W - 2, H - 2);
+
+    ctx.fillStyle = '#64748b';
+    ctx.font = '600 13px Consolas, monospace';
+    ctx.fillText('0,0 (Front-Left)', 10, H - 10);
+    ctx.fillText(`248 × 205 mm — CORE One INDX`, W - 242, H - 10);
+
+    if (geom.errors.length > 0 || geom.testLines.length === 0) return;
+
+    // M555 probe box
+    ctx.save();
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
+    ctx.setLineDash([6, 5]);
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(
+      tx(geom.m555.x),
+      ty(geom.m555.y + geom.m555.h),
+      geom.m555.w * scale,
+      geom.m555.h * scale
+    );
+    ctx.restore();
+
+    function strokePoly(pts, color, widthMm) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Math.max(1.5, widthMm * scale);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      pts.forEach(([x, y], i) => {
+        if (i === 0) ctx.moveTo(tx(x), ty(y));
+        else ctx.lineTo(tx(x), ty(y));
+      });
+      ctx.stroke();
+    }
+
+    // 1. Skirt
+    geom.skirtLoops.forEach((loop) => strokePoly(loop, '#a78bfa', 0.5));
+
+    // 2. Anchor frame
+    geom.frameBars.forEach((bar) => strokePoly(bar, '#94a3b8', cfg.lineWidth));
+
+    // 3. Test lines (Slow -> Fast -> Slow)
+    geom.testLines.forEach((line) => {
+      strokePoly([[line.x0, line.y], [line.x1, line.y]], '#38bdf8', cfg.lineWidth);
+      strokePoly([[line.x1, line.y], [line.x2, line.y]], '#fa6831', cfg.lineWidth * 1.15);
+      strokePoly([[line.x2, line.y], [line.x3, line.y]], '#38bdf8', cfg.lineWidth);
+    });
+
+    // 4. Transition ticks
+    geom.ticks.forEach((tick) => strokePoly(tick, '#34d399', cfg.lineWidth * 1.1));
+
+    // 5. Labels
+    geom.labels.forEach((lbl) => {
+      lbl.strokes.forEach((stroke) => strokePoly(stroke, '#fbbf24', Math.max(0.35, cfg.lineWidth)));
+    });
+  }
+
+  function update() {
+    const cfg = getConfig();
+    const geom = buildGeometry(cfg);
+
+    $('headerIndxPill').textContent = `COREONEINDX ${cfg.toolCount}T`;
+    $('indxModelHint').textContent = `COREONE_INDX${cfg.toolCount}T`;
+    $('toolMappingHint').textContent = `Extruder ${cfg.extruder} → T${cfg.toolIdx}`;
+    $('lineCountBadge').textContent = `${geom.paValues.length} line${geom.paValues.length === 1 ? '' : 's'}`;
+
+    const alertEl = $('validationAlert');
+    if (geom.errors.length > 0) {
+      alertEl.className = 'alert error show';
+      alertEl.textContent = geom.errors.join(' ');
+      $('downloadBtn').disabled = true;
+      $('copyBtn').disabled = true;
+      $('gcodeOutput').value = '; Fix validation errors to generate G-code.';
+      drawPreview(cfg, geom);
+      return;
+    } else if (geom.warnings.length > 0) {
+      alertEl.className = 'alert warn show';
+      alertEl.textContent = geom.warnings.join(' ');
+    } else {
+      alertEl.className = 'alert';
+      alertEl.textContent = '';
+    }
+
+    $('downloadBtn').disabled = false;
+    $('copyBtn').disabled = false;
+
+    const { gcode, totalE } = generateGcode(cfg, geom);
+    lastGcode = gcode;
+    $('gcodeOutput').value = gcode;
+
+    // Update stats
+    $('statTool').textContent = `Ext ${cfg.extruder} (T${cfg.toolIdx})`;
+    $('statRange').textContent = `${fmtFixed(cfg.paStart, 3)} → ${fmtFixed(cfg.paEnd, 3)}`;
+    $('statSize').textContent = `${geom.bounds.w.toFixed(1)} × ${geom.bounds.h.toFixed(1)} mm`;
+    $('statCenter').textContent = `M555 ${geom.m555.w.toFixed(0)}×${geom.m555.h.toFixed(0)} mm`;
+    $('statFlow').textContent = `${geom.peakFlow.toFixed(1)} mm³/s`;
+    $('statLineLen').textContent = `${geom.totalLineLen} mm (${cfg.slowLen}/${cfg.fastLen}/${cfg.slowLen})`;
+    const grams = totalE * FILAMENT_AREA * 1.25 / 1000;
+    $('statFilament').textContent = `${(totalE / 1000).toFixed(2)} m`;
+    $('statLines').textContent = `~${grams.toFixed(2)} g · ${geom.paValues.length} steps`;
+
+    drawPreview(cfg, geom);
+  }
+
+  function renderExtruderButtons() {
+    const group = $('extruderGroup');
+    if (selectedExtruder > selectedToolCount) {
+      selectedExtruder = selectedToolCount;
+    }
+    group.innerHTML = '';
+    for (let i = 1; i <= selectedToolCount; i++) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'extruder-btn' + (i === selectedExtruder ? ' active' : '');
+      btn.dataset.extruder = String(i);
+      btn.innerHTML = `<span class="ex-num">Ext ${i}</span><span class="ex-code">T${i - 1}</span>`;
+      btn.addEventListener('click', () => {
+        selectedExtruder = i;
+        renderExtruderButtons();
+        update();
+      });
+      group.appendChild(btn);
+    }
+  }
+
+  // Event bindings
+  document.querySelectorAll('#toolCountGroup .seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#toolCountGroup .seg-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      selectedToolCount = parseInt(btn.dataset.toolcount, 10);
+      renderExtruderButtons();
+      update();
+    });
+  });
+
+  document.querySelectorAll('#labelModeGroup .seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#labelModeGroup .seg-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      selectedLabelMode = btn.dataset.labelmode;
+      update();
+    });
+  });
+
+  document.querySelectorAll('#presetGroup .preset-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const p = PRESETS[btn.dataset.preset];
+      if (!p) return;
+      document.querySelectorAll('#presetGroup .preset-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      $('printTemp').value = p.printTemp;
+      $('bedTemp').value = p.bedTemp;
+      $('chamberTemp').value = p.chamberTemp;
+      $('fastSpeed').value = p.fastSpeed;
+      $('retractLen').value = p.retractLen;
+      $('retractBeforeWipe').value = p.retractBeforeWipe;
+      $('retractLift').value = p.retractLift.toFixed(2);
+      $('paStart').value = p.paStart.toFixed(3);
+      $('paEnd').value = p.paEnd.toFixed(3);
+      $('paStep').value = p.paStep.toFixed(3);
+      update();
+    });
+  });
+
+  document.querySelectorAll('input, select').forEach((el) => {
+    el.addEventListener('input', update);
+    el.addEventListener('change', update);
+  });
+
+  document.querySelectorAll('.tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      $('tab-' + btn.dataset.tab).classList.add('active');
+    });
+  });
+
+  $('downloadBtn').addEventListener('click', () => {
+    const cfg = getConfig();
+    const filename = `PA_Calib_Ext${cfg.extruder}_T${cfg.toolIdx}_${fmtFixed(cfg.paStart, 3)}-${fmtFixed(cfg.paEnd, 3)}_${cfg.printTemp}C_COREONEINDX${cfg.toolCount}T.gcode`;
+    const blob = new Blob([lastGcode], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  });
+
+  $('copyBtn').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(lastGcode);
+      const old = $('copyBtn').textContent;
+      $('copyBtn').textContent = 'Copied!';
+      setTimeout(() => { $('copyBtn').textContent = old; }, 1500);
+    } catch {
+      $('gcodeOutput').select();
+      document.execCommand('copy');
+    }
+  });
+
+  // Initial render
+  renderExtruderButtons();
+  update();
+})();
+</script>
+</body>
+</html>
